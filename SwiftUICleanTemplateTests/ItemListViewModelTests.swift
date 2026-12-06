@@ -41,14 +41,28 @@ struct ItemListViewModelTests {
     @Test func updateItemReplacesMatchingItem() async {
         let original = Item(id: 1, title: "Original", isCompleted: false)
         let updated = Item(id: 1, title: "Updated", isCompleted: true)
-        let viewModel = ItemListViewModel(
-            fetchItemsUseCase: StubFetchItemsUseCase(result: .success([original]))
-        )
+        let useCase = StubFetchItemsUseCase(result: .success([original]))
+        let viewModel = ItemListViewModel(fetchItemsUseCase: useCase)
         await viewModel.loadItems()
 
         viewModel.updateItem(updated, for: 1)
 
         #expect(viewModel.item(withID: 1) == updated)
+        #expect(useCase.updatedItems == [updated])
+    }
+
+    @Test func updateItemKeepsOriginalValueWhenPersistenceFails() async {
+        let original = Item(id: 1, title: "Original", isCompleted: false)
+        let updated = Item(id: 1, title: "Updated", isCompleted: true)
+        let useCase = StubFetchItemsUseCase(result: .success([original]))
+        let viewModel = ItemListViewModel(fetchItemsUseCase: useCase)
+        await viewModel.loadItems()
+
+        useCase.updateError = TestError.failed
+        viewModel.updateItem(updated, for: 1)
+
+        #expect(viewModel.item(withID: 1) == original)
+        #expect(viewModel.errorMessage == "The request failed.")
     }
 
     @Test func updateItemDoesNotReplaceWhenIDDoesNotMatch() async {
@@ -129,5 +143,20 @@ struct ItemListViewModelTests {
         #expect(viewModel.errorMessage == "The request failed.")
         #expect(viewModel.isLoading == false)
         #expect(useCase.executeCallCount == 1)
+    }
+
+    @Test func refreshItemsRetainsCachedItemsWhenRefreshFails() async {
+        let cachedItem = Item(id: 1, title: "Cached", isCompleted: false)
+        let useCase = StubFetchItemsUseCase(result: .success([cachedItem]))
+        let viewModel = ItemListViewModel(fetchItemsUseCase: useCase)
+        await viewModel.loadItems()
+        useCase.refreshResult = .failure(TestError.failed)
+
+        await viewModel.refreshItems()
+
+        #expect(viewModel.items == [cachedItem])
+        #expect(viewModel.errorMessage == "The request failed.")
+        #expect(viewModel.isRefreshing == false)
+        #expect(useCase.refreshCallCount == 1)
     }
 }

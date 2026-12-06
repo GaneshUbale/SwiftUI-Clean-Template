@@ -14,6 +14,8 @@ import Observation
 final class ItemListViewModel {
     private(set) var items: [Item] = []
     private(set) var isLoading = false
+    private(set) var isRefreshing = false
+    private(set) var hasLoadedItems = false
     private(set) var errorMessage: String?
     private let fetchItemsUseCase: FetchItemsUseCaseProtocol
 
@@ -29,16 +31,38 @@ final class ItemListViewModel {
         guard updatedItem.id == id,
               let index = items.firstIndex(where: { $0.id == id }) else { return }
 
-        items[index] = updatedItem
+        do {
+            try fetchItemsUseCase.updateItem(updatedItem)
+            items[index] = updatedItem
+            errorMessage = nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     func loadItems() async {
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            isLoading = false
+            hasLoadedItems = true
+        }
 
         do {
             items = try await fetchItemsUseCase.execute()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    func refreshItems() async {
+        guard !isRefreshing else { return }
+        isRefreshing = true
+        errorMessage = nil
+        defer { isRefreshing = false }
+
+        do {
+            items = try await fetchItemsUseCase.refresh()
         } catch {
             errorMessage = error.localizedDescription
         }

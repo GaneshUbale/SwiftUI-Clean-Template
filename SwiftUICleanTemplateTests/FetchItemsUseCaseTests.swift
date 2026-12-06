@@ -61,4 +61,25 @@ struct FetchItemsUseCaseTests {
         #expect(secondResult == items)
         #expect(repository.fetchItemsCallCount == 2)
     }
+
+    @Test func refreshDelegatesToRepository() async throws {
+        let items = [Item(id: 7, title: "Remote", isCompleted: true)]
+        let repository = StubItemRepository(refreshResult: .success(items))
+        let useCase = FetchItemsUseCase(repository: repository)
+
+        let result = try await useCase.refresh()
+
+        #expect(result == items)
+        #expect(repository.refreshItemsCallCount == 1)
+    }
+
+    @Test func updateItemDelegatesToRepository() throws {
+        let item = Item(id: 7, title: "Updated", isCompleted: true)
+        let repository = StubItemRepository()
+        let useCase = FetchItemsUseCase(repository: repository)
+
+        try useCase.updateItem(item)
+
+        #expect(repository.updatedItems == [item])
+    }
 }

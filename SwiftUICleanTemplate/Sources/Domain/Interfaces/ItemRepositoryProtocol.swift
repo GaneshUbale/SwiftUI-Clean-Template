@@ -6,8 +6,9 @@
 //
 
 
-import Foundation
-
+@MainActor
 protocol ItemRepositoryProtocol {
     func fetchItems() async throws -> [Item]
+    func refreshItems() async throws -> [Item]
+    func updateItem(_ item: Item) throws
 }

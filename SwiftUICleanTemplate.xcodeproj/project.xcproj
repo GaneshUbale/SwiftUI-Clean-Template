@@ -11,8 +11,6 @@
     ],
   },
   "files": [
-    { "kind": "folder", "path": "SwiftUICleanTemplate", "target-membership": [ "SwiftUICleanTemplate" ] },
-    { "kind": "folder", "path": "SwiftUICleanTemplateTests", "target-membership": [ "SwiftUICleanTemplateTests" ] },
     {
       "kind": "group",
       "name": "Products",
@@ -21,6 +19,8 @@
         { "path": "<PRODUCTS>/SwiftUICleanTemplateTests.xctest", "id": "638CFB8330C5C9CB00F93090", "type": "wrapper.cfbundle", "index": false },
       ],
     },
+    { "kind": "folder", "path": "SwiftUICleanTemplate", "target-membership": [ "SwiftUICleanTemplate" ] },
+    { "kind": "folder", "path": "SwiftUICleanTemplateTests", "target-membership": [ "SwiftUICleanTemplateTests" ] },
   ],
   "targets": [
     {

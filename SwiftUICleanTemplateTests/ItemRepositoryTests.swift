@@ -4,78 +4,120 @@
 //
 
 import Testing
+import SwiftData
 @testable import SwiftUICleanTemplate
 
 @MainActor
 struct ItemRepositoryTests {
-    @Test func fetchItemsRequestsTodosAndMapsDTOsToDomainItems() async throws {
+    @Test func fetchItemsReadsPersistedItemsWithoutRequestingTheAPI() async throws {
         let apiClient = StubAPIClient(result: [
             ItemDTO(id: 1, title: "First", completed: false),
             ItemDTO(id: 2, title: "Second", completed: true)
         ])
-        let repository = ItemRepository(apiClient: apiClient)
+        let modelContainer = try makeModelContainer()
+        modelContainer.mainContext.insert(ItemRecord(id: 1, title: "First", isCompleted: false))
+        modelContainer.mainContext.insert(ItemRecord(id: 2, title: "Second", isCompleted: true))
+        let repository = makeRepository(modelContainer: modelContainer, apiClient: apiClient)
 
         let items = try await repository.fetchItems()
+
+        #expect(items == [
+            Item(id: 1, title: "First", isCompleted: false),
+            Item(id: 2, title: "Second", isCompleted: true)
+        ])
+        #expect(apiClient.requestedEndpoints.isEmpty)
+    }
+
+    @Test func refreshItemsRequestsTodosAndPersistsMappedDTOs() async throws {
+        let apiClient = StubAPIClient(result: [
+            ItemDTO(id: 1, title: "First", completed: false),
+            ItemDTO(id: 2, title: "Second", completed: true)
+        ])
+        let modelContainer = try makeModelContainer()
+        let repository = makeRepository(modelContainer: modelContainer, apiClient: apiClient)
+
+        let items = try await repository.refreshItems()
 
         #expect(apiClient.requestedEndpoints == ["/todos"])
         #expect(items == [
             Item(id: 1, title: "First", isCompleted: false),
             Item(id: 2, title: "Second", isCompleted: true)
         ])
+        #expect(try await repository.fetchItems() == items)
     }
 
-    @Test func fetchItemsReturnsEmptyArrayWhenAPIReturnsNoItems() async throws {
-        let apiClient = StubAPIClient(result: [ItemDTO]())
-        let repository = ItemRepository(apiClient: apiClient)
+    @Test func refreshItemsUpdatesRemoteRecordsButKeepsLocallyEditedItems() async throws {
+        let apiClient = StubAPIClient(result: [
+            ItemDTO(id: 1, title: "Remote title", completed: true),
+            ItemDTO(id: 2, title: "Remote second", completed: true)
+        ])
+        let modelContainer = try makeModelContainer()
+        modelContainer.mainContext.insert(
+            ItemRecord(id: 1, title: "Local title", isCompleted: false, isLocallyEdited: true)
+        )
+        modelContainer.mainContext.insert(ItemRecord(id: 2, title: "Second", isCompleted: false))
+        let repository = makeRepository(modelContainer: modelContainer, apiClient: apiClient)
 
-        let items = try await repository.fetchItems()
+        let items = try await repository.refreshItems()
 
-        #expect(items.isEmpty)
-        #expect(apiClient.requestedEndpoints == ["/todos"])
-        #expect(apiClient.requestCallCount == 1)
+        #expect(items == [
+            Item(id: 1, title: "Local title", isCompleted: false),
+            Item(id: 2, title: "Remote second", isCompleted: true)
+        ])
     }
 
-    @Test func fetchItemsPropagatesAPIError() async {
+    @Test func refreshItemsPreservesCachedItemsWhenTheAPIRequestFails() async throws {
         let apiClient = StubAPIClient()
         apiClient.error = TestError.failed
-        let repository = ItemRepository(apiClient: apiClient)
+        let modelContainer = try makeModelContainer()
+        modelContainer.mainContext.insert(ItemRecord(id: 1, title: "Cached", isCompleted: false))
+        let repository = makeRepository(modelContainer: modelContainer, apiClient: apiClient)
 
         do {
-            _ = try await repository.fetchItems()
-            Issue.record("Expected fetchItems() to throw")
+            _ = try await repository.refreshItems()
+            Issue.record("Expected refreshItems() to throw")
         } catch {
-            guard error is TestError else {
-                Issue.record("Expected TestError.failed, got \(error)")
-                return
-            }
+            #expect(error is TestError)
         }
 
-        #expect(apiClient.requestedEndpoints == ["/todos"])
-        #expect(apiClient.requestCallCount == 1)
-    }
-
-    @Test func fetchItemsMapsEveryDTOFieldToDomainItem() async throws {
-        let apiClient = StubAPIClient(result: [
-            ItemDTO(id: 42, title: "Mapped title", completed: true)
+        #expect(try await repository.fetchItems() == [
+            Item(id: 1, title: "Cached", isCompleted: false)
         ])
-        let repository = ItemRepository(apiClient: apiClient)
-
-        let items = try await repository.fetchItems()
-
-        #expect(items.count == 1)
-        #expect(items[0].id == 42)
-        #expect(items[0].title == "Mapped title")
-        #expect(items[0].isCompleted == true)
+        #expect(apiClient.requestedEndpoints == ["/todos"])
     }
 
-    @Test func fetchItemsRequestsTodosOnEveryCallWithoutCaching() async throws {
-        let apiClient = StubAPIClient(result: [ItemDTO]())
-        let repository = ItemRepository(apiClient: apiClient)
+    @Test func updateItemPersistsLocalEdits() async throws {
+        let modelContainer = try makeModelContainer()
+        modelContainer.mainContext.insert(ItemRecord(id: 1, title: "Original", isCompleted: false))
+        let repository = makeRepository(
+            modelContainer: modelContainer,
+            apiClient: StubAPIClient(result: [ItemDTO]())
+        )
 
-        _ = try await repository.fetchItems()
-        _ = try await repository.fetchItems()
+        try repository.updateItem(Item(id: 1, title: "Updated", isCompleted: true))
 
-        #expect(apiClient.requestedEndpoints == ["/todos", "/todos"])
-        #expect(apiClient.requestCallCount == 2)
+        #expect(try await repository.fetchItems() == [
+            Item(id: 1, title: "Updated", isCompleted: true)
+        ])
+        let descriptor = FetchDescriptor<ItemRecord>()
+        #expect(try modelContainer.mainContext.fetch(descriptor).first?.isLocallyEdited == true)
+    }
+
+    private func makeModelContainer() throws -> ModelContainer {
+        let schema = Schema([ItemRecord.self])
+        let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        return try ModelContainer(for: schema, configurations: [configuration])
+    }
+
+    private func makeRepository(
+        modelContainer: ModelContainer,
+        apiClient: APIClientProtocol
+    ) -> ItemRepository {
+        let localDataSource = ItemLocalDataSource(modelContext: modelContainer.mainContext)
+        let remoteDataSource = ItemRemoteDataSource(apiClient: apiClient)
+        return ItemRepository(
+            localDataSource: localDataSource,
+            remoteDataSource: remoteDataSource
+        )
     }
 }

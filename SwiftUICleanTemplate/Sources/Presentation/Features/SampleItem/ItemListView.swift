@@ -16,21 +16,47 @@ struct ItemListView: View {
     }
 
     var body: some View {
-        Group {
-            if viewModel.isLoading {
+        VStack(spacing: 0) {
+            if viewModel.isRefreshing {
+                ProgressView()
+                    .progressViewStyle(.linear)
+            }
+
+            if viewModel.items.isEmpty && (viewModel.isLoading || viewModel.isRefreshing) {
                 ProgressView("Loading...")
-            } else if let error = viewModel.errorMessage {
-                ContentUnavailableView("Error", systemImage: "exclamationmark.triangle", description: Text(error))
+                Spacer()
+            } else if viewModel.items.isEmpty, let error = viewModel.errorMessage {
+                ContentUnavailableView {
+                    Label("Couldn't Load Items", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error)
+                } actions: {
+                    Button("Try Again") {
+                        Task { await viewModel.refreshItems() }
+                    }
+                }
+            } else if viewModel.items.isEmpty {
+                ContentUnavailableView("No Items", systemImage: "tray")
             } else {
-                List(viewModel.items) { item in
-                    NavigationLink(value: ItemRoute.detail(item.id)) {
-                        HStack {
-                            Text(item.title)
-                            Spacer()
-                            Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(item.isCompleted ? .green : .secondary)
+                List {
+                    if let error = viewModel.errorMessage {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                    }
+
+                    ForEach(viewModel.items) { item in
+                        NavigationLink(value: ItemRoute.detail(item.id)) {
+                            HStack {
+                                Text(item.title)
+                                Spacer()
+                                Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(item.isCompleted ? .green : .secondary)
+                            }
                         }
                     }
+                }
+                .refreshable {
+                    await viewModel.refreshItems()
                 }
             }
         }
@@ -39,9 +65,10 @@ struct ItemListView: View {
             destination(for: route)
         }
         .task {
-            if viewModel.items.isEmpty {
+            if !viewModel.hasLoadedItems {
                 await viewModel.loadItems()
             }
+            await viewModel.refreshItems()
         }
     }
 
@@ -80,4 +107,10 @@ private struct PreviewFetchItemsUseCase: FetchItemsUseCaseProtocol {
             Item(id: 4, title: "Update project notes", isCompleted: true)
         ]
     }
+
+    func refresh() async throws -> [Item] {
+        try await execute()
+    }
+
+    func updateItem(_ item: Item) throws {}
 }

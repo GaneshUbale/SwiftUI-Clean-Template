@@ -1,6 +1,6 @@
 # SwiftUI Clean Template
 
-A small SwiftUI starter app with a working example feature. The Items tab loads sample data from JSONPlaceholder; replace that endpoint and feature with your own app.
+A small SwiftUI starter app with a working example feature. The Items feature loads cached items from SwiftData, then refreshes them from JSONPlaceholder when online. Replace the sample endpoint and feature with your own app.
 
 ## Architecture
 
@@ -74,6 +74,11 @@ SwiftUICleanTemplate/
     │   │   └── NetworkError.swift
     │   └── Storage/                     (empty)
     ├── Data/
+    │   ├── DataSources/
+    │   │   ├── ItemLocalDataSource.swift  — SwiftData reads and writes
+    │   │   └── ItemRemoteDataSource.swift — API requests and DTO mapping
+    │   ├── Models/
+    │   │   └── ItemRecord.swift          — SwiftData persistence model
     │   ├── DTOs/
     │   │   └── ItemDTO.swift
     │   └── Repositories/
@@ -83,7 +88,7 @@ SwiftUICleanTemplate/
     │   │   └── Item.swift
     │   ├── Interfaces/
     │   │   └── ItemRepositoryProtocol.swift
-    │   └── UseCases/                    — Business-logic orchestration (currently protocol-only)
+    │   └── UseCases/                    — Business-logic orchestration and contracts
     │       └── FetchItemsUseCaseProtocol.swift
     ├── Presentation/
     │   ├── Components/
@@ -114,13 +119,22 @@ The `Services/` and `Repositories/` names can vary by project. In this template,
 
 ## Current example
 
-The Items feature demonstrates the flow from API client to UI. Its current files are grouped by layer:
+The Items feature demonstrates an offline-first read flow:
+
+1. The repository reads persisted `ItemRecord` values from SwiftData and maps them to Domain `Item` values.
+2. The UI displays those local values without waiting for a network request.
+3. A refresh pulls JSONPlaceholder todos and upserts them into SwiftData.
+4. Local edits are persisted and retained when remote refreshes arrive. The sample API is read-only, so local edits are not sent to a server.
+
+`ItemRepository` coordinates two data sources: `ItemLocalDataSource` owns SwiftData operations, while `ItemRemoteDataSource` owns API requests and DTO mapping. SwiftData types stay in the Data layer; the Domain `Item` remains independent of SwiftData. The current files are grouped by layer:
 
 - `Sources/App` — app entry point and dependency composition.
 - `Sources/Core` — shared infrastructure, such as networking and storage.
 - `Sources/Domain` — app concepts, repository contracts, and use cases.
 - `Sources/Data` — API models and repository implementations.
 - `Sources/Presentation` — feature views, view models, and navigation.
+
+The sample uses remote IDs as stable local identifiers. If adapting this pattern to another product, define the product's identity, deletion, conflict, and synchronization rules before adding write-back sync.
 
 This structure is intentionally small. When the app grows, organize feature-specific code together where that improves navigation, while keeping the dependency rule intact.
 

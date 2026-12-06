@@ -6,10 +6,22 @@
 //
 
 import SwiftUI
+import SwiftData
 
 @main
 struct SwiftUICleanTemplateApp: App {
-    private let diContainer = AppDIContainer()
+    private let modelContainer: ModelContainer
+    private let diContainer: AppDIContainer
+
+    init() {
+        do {
+            let modelContainer = try ModelContainer(for: ItemRecord.self)
+            self.modelContainer = modelContainer
+            self.diContainer = AppDIContainer(modelContext: modelContainer.mainContext)
+        } catch {
+            fatalError("Failed to initialize the SwiftData store: \(error)")
+        }
+    }
     
     var body: some Scene {
         WindowGroup {
@@ -17,5 +29,6 @@ struct SwiftUICleanTemplateApp: App {
                 ItemListView(viewModel: diContainer.makeItemListViewModel())
             }
         }
+        .modelContainer(modelContainer)
     }
 }

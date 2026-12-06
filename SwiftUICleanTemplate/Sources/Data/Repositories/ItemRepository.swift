@@ -6,17 +6,30 @@
 //
 
 
-import Foundation
-
+@MainActor
 final class ItemRepository: ItemRepositoryProtocol {
-    private let apiClient: APIClientProtocol
+    private let localDataSource: ItemLocalDataSource
+    private let remoteDataSource: ItemRemoteDataSource
 
-    init(apiClient: APIClientProtocol) {
-        self.apiClient = apiClient
+    init(
+        localDataSource: ItemLocalDataSource,
+        remoteDataSource: ItemRemoteDataSource
+    ) {
+        self.localDataSource = localDataSource
+        self.remoteDataSource = remoteDataSource
     }
 
     func fetchItems() async throws -> [Item] {
-        let dtos: [ItemDTO] = try await apiClient.request(endpoint: "/todos")
-        return dtos.map { $0.toDomain() }
+        try localDataSource.fetchItems()
+    }
+
+    func refreshItems() async throws -> [Item] {
+        let remoteItems = try await remoteDataSource.fetchItems()
+        try localDataSource.upsertRemoteItems(remoteItems)
+        return try localDataSource.fetchItems()
+    }
+
+    func updateItem(_ item: Item) throws {
+        try localDataSource.updateItem(item)
     }
 }
