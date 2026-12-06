@@ -9,9 +9,13 @@ import SwiftUI
 
 @main
 struct SwiftUICleanTemplateApp: App {
+    private let diContainer = AppDIContainer()
+    
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            NavigationStack {
+                ItemListView(viewModel: diContainer.makeItemListViewModel())
+            }
         }
     }
 }

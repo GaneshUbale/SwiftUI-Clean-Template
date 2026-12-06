@@ -1,0 +1,134 @@
+# SwiftUI Clean Template
+
+A small SwiftUI starter app with a working example feature. The Items tab loads sample data from JSONPlaceholder; replace that endpoint and feature with your own app.
+
+## Architecture
+
+The app follows MVVM with Clean Architecture. Presentation renders UI state and forwards user actions; the Domain layer owns business rules and defines the contracts it needs; the Data layer obtains, stores, and maps external data to domain models.
+
+The dependency rule points inward: Presentation calls Domain use cases, and Data implements Domain contracts. Keep the Domain layer independent of SwiftUI, UIKit, networking clients, and persistence frameworks. A typical request flows from a View to its ViewModel, through a Use Case and repository protocol, to a Data-layer repository and data source; the result is mapped to a domain model and returned to the UI.
+
+## Architecture Diagram
+
+```text
++-----------------------------------------------------------------------+
+|                         PRESENTATION LAYER                            |
+|                                                                       |
+|   +--------------------+           +--------------------------+       |
+|   |    SwiftUI View    | --------> |        ViewModel         |       |
+|   | (Declarative UI)   | <-------- | (@Observable / State)    |       |
+|   +--------------------+           +-------------+------------+       |
++---------------------------------------------------|-------------------+
+                                                    | Calls
+                                                    v
++-----------------------------------------------------------------------+
+|                            DOMAIN LAYER                               |
+|               (Pure Swift - No UIKit/SwiftUI imports)                 |
+|                                                                       |
+|   +--------------------+           +--------------------------+       |
+|   |      Use Case      | --------> |   Repository Protocol    |       |
+|   |  (Business Logic)  |           |       (Interface)        |       |
+|   +---------+----------+           +-------------^------------+       |
+|             |                                    |                    |
+|             v                                    | Implements         |
+|   +--------------------+                         |                    |
+|   |      Entities      |                         |                    |
+|   | (Core Data Models) |                         |                    |
+|   +--------------------+                         |                    |
++--------------------------------------------------|--------------------+
+                                                   |
++--------------------------------------------------|--------------------+
+|                             DATA LAYER            |                    |
+|                                                  |                    |
+|   +--------------------+           +-------------+------------+       |
+|   |   Data Sources     | <-------- | Repository Implementation |       |
+|   | (API / SwiftData)  |           |      (DTO -> Entity)      |       |
+|   +--------------------+           +--------------------------+       |
++-----------------------------------------------------------------------+
+```
+
+The Dependency Rule: Dependencies only point inward toward the Domain layer. The Domain layer never imports SwiftUI, UIKit, URLSession, or database frameworks.
+
+## Layer Responsibilities
+
+| Layer        | Components                                     | Responsibilities                                                                                          |
+| ------------ | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Presentation | Views, ViewModels                              | Renders UI state and forwards user actions. ViewModels hold observable state and invoke use cases.        |
+| Domain       | Entities, Use Cases, Repository Protocols      | Contains core business rules and models. Defines what data is needed without knowing where it comes from. |
+| Data         | Repository Implementations, DTOs, Data Sources | Fetches raw data, maps DTOs to domain entities, and handles persistence and caching.                      |
+
+## Folder Structure
+
+The tree below reflects the folders and files currently in the project:
+
+```text
+SwiftUICleanTemplate/
+└── Sources/
+    ├── App/
+    │   ├── AppDIContainer.swift
+    │   └── SwiftUICleanTemplateApp.swift
+    ├── Core/
+    │   ├── Extensions/                  — Swift/SwiftUI type extensions (empty)
+    │   ├── Network/
+    │   │   ├── APIClient.swift
+    │   │   └── NetworkError.swift
+    │   └── Storage/                     (empty)
+    ├── Data/
+    │   ├── DTOs/
+    │   │   └── ItemDTO.swift
+    │   └── Repositories/
+    │       └── ItemRepository.swift
+    ├── Domain/
+    │   ├── Entities/
+    │   │   └── Item.swift
+    │   ├── Interfaces/
+    │   │   └── ItemRepositoryProtocol.swift
+    │   └── UseCases/                    — Business-logic orchestration (currently protocol-only)
+    │       └── FetchItemsUseCaseProtocol.swift
+    ├── Presentation/
+    │   ├── Components/
+    │   │   ├── Controls/                — Reusable interactive controls (buttons, sliders, pickers); empty
+    │   │   └── Views/                   — Reusable display views (cards, cells, banners); empty
+    │   ├── Features/
+    │   │   └── SampleItem/
+    │   │       ├── ItemDetailView.swift
+    │   │       ├── ItemListView.swift
+    │   │       ├── ItemListViewModel.swift
+    │   │       └── ItemRoute.swift
+    │   ├── Styles/                      — SwiftUI ButtonStyle, TextStyle, and ViewStyle implementations; empty
+    │   └── ViewModifiers/               — Custom .modifier(…) extensions; empty
+    └── SupportFiles/
+        └── Assets.xcassets/
+            ├── AccentColor.colorset/
+            │   └── Contents.json
+            ├── AppIcon.appiconset/
+            │   └── Contents.json
+            └── Contents.json
+```
+
+### Keeping dependencies clean
+
+Repository and service protocols belong in Domain; their network or persistence implementations belong in Data. Keep API request/response DTOs in Data when they represent an external API schema, and map them to stable Domain models there. This keeps changes to a backend or storage system from leaking into business logic.
+
+The `Services/` and `Repositories/` names can vary by project. In this template, the existing `Sources/Domain/Interfaces` contains repository contracts, while `Sources/Data/Repositories` contains their implementations.
+
+## Current example
+
+The Items feature demonstrates the flow from API client to UI. Its current files are grouped by layer:
+
+- `Sources/App` — app entry point and dependency composition.
+- `Sources/Core` — shared infrastructure, such as networking and storage.
+- `Sources/Domain` — app concepts, repository contracts, and use cases.
+- `Sources/Data` — API models and repository implementations.
+- `Sources/Presentation` — feature views, view models, and navigation.
+
+This structure is intentionally small. When the app grows, organize feature-specific code together where that improves navigation, while keeping the dependency rule intact.
+
+## Starting a feature
+
+1. Add the feature's views and view model under `Sources/Presentation/Features`.
+2. Use a `NavigationStack` and SwiftUI navigation links for the feature's navigation.
+3. Add domain and data types only when the feature needs them.
+4. Add dependencies to `AppDIContainer` and pass them into the feature's entry view.
+
+Prefer SwiftUI's local `.sheet` and `.alert` modifiers for feature-level presentation. Add shared presentation infrastructure only if multiple features genuinely need it.
