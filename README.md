@@ -159,7 +159,7 @@ The project has Debug and Release build configurations for each environment:
 
 Select one of these shared schemes in Xcode. Each action uses its matching build configuration, and each configuration points to the environment's `.xcconfig`, which supplies `APP_ENVIRONMENT` and `API_BASE_URL`. `NetworkConfigFactory` validates these values before the API client is created.
 
-Production currently points to `https://jsonplaceholder.typicode.com`. Staging and dev use the non-routable `https://staging.invalid` and `https://dev.invalid` placeholders. Replace those values in `SwiftUICleanTemplate/Configuration/Staging.xcconfig` and `SwiftUICleanTemplate/Configuration/Development.xcconfig` with the corresponding service URLs before using those environments.
+All three configurations currently point to `https://jsonplaceholder.typicode.com`. Replace `API_BASE_URL` in `SwiftUICleanTemplate/Configuration/Staging.xcconfig` and `SwiftUICleanTemplate/Configuration/Development.xcconfig` with the corresponding service URLs before using those environments.
 
 ## Starting a feature
 
