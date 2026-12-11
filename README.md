@@ -63,14 +63,23 @@ The tree below reflects the folders and files currently in the project:
 
 ```text
 SwiftUICleanTemplate/
+├── Configuration/                     — Development, staging, and production xcconfig files
 └── Sources/
     ├── App/
     │   ├── AppDIContainer.swift
     │   └── SwiftUICleanTemplateApp.swift
     ├── Core/
     │   ├── Extensions/                  — Swift/SwiftUI type extensions (empty)
+    │   ├── Constants/
+    │   │   ├── AppConstants.swift          - Defines the root `enum AppConstants {}`
+    │   │   ├── AppConstants+API.swift      - Networking, timeouts, endpoints
+    │   │   ├── AppConstants+Storage.swift  - UserDefaults, Keychain, SwiftData keys
+    │   │   └── AppConstants+Design.swift   - Global spacing, corner radii, animations
     │   ├── Network/
     │   │   ├── APIClient.swift
+    │   │   ├── AppEnvironment.swift
+    │   │   ├── NetworkConfigFactory.swift
+    │   │   ├── NetworkConfiguration.swift
     │   │   └── NetworkError.swift
     │   └── Storage/                     (empty)
     ├── Data/
@@ -137,6 +146,20 @@ The Items feature demonstrates an offline-first read flow:
 The sample uses remote IDs as stable local identifiers. If adapting this pattern to another product, define the product's identity, deletion, conflict, and synchronization rules before adding write-back sync.
 
 This structure is intentionally small. When the app grows, organize feature-specific code together where that improves navigation, while keeping the dependency rule intact.
+
+## Network environments
+
+The project has Debug and Release build configurations for each environment:
+
+| Scheme | Run, Test, Analyze | Profile, Archive |
+| --- | --- | --- |
+| `SwiftUICleanTemplate` (dev) | `Debug-Dev` | `Release-Dev` |
+| `SwiftUICleanTemplate-Staging` | `Debug-Staging` | `Release-Staging` |
+| `SwiftUICleanTemplate-Production` | `Debug-Prod` | `Release-Prod` |
+
+Select one of these shared schemes in Xcode. Each action uses its matching build configuration, and each configuration points to the environment's `.xcconfig`, which supplies `APP_ENVIRONMENT` and `API_BASE_URL`. `NetworkConfigFactory` validates these values before the API client is created.
+
+Production currently points to `https://jsonplaceholder.typicode.com`. Staging and dev use the non-routable `https://staging.invalid` and `https://dev.invalid` placeholders. Replace those values in `SwiftUICleanTemplate/Configuration/Staging.xcconfig` and `SwiftUICleanTemplate/Configuration/Development.xcconfig` with the corresponding service URLs before using those environments.
 
 ## Starting a feature
 

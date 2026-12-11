@@ -15,11 +15,15 @@ struct SwiftUICleanTemplateApp: App {
 
     init() {
         do {
+            let networkConfiguration = try NetworkConfigFactory.make(from: Bundle.main.infoDictionary ?? [:])
             let modelContainer = try ModelContainer(for: ItemRecord.self)
             self.modelContainer = modelContainer
-            self.diContainer = AppDIContainer(modelContext: modelContainer.mainContext)
+            self.diContainer = AppDIContainer(
+                modelContext: modelContainer.mainContext,
+                networkConfiguration: networkConfiguration
+            )
         } catch {
-            fatalError("Failed to initialize the SwiftData store: \(error)")
+            fatalError("Failed to initialize the app: \(error.localizedDescription)")
         }
     }
     

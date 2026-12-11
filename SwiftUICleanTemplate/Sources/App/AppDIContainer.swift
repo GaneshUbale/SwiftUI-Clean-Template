@@ -6,18 +6,21 @@
 //
 
 import SwiftData
+import Foundation
 
 
 @MainActor
 final class AppDIContainer {
     private let modelContext: ModelContext
+    private let networkConfiguration: NetworkConfiguration
 
-    init(modelContext: ModelContext) {
+    init(modelContext: ModelContext, networkConfiguration: NetworkConfiguration) {
         self.modelContext = modelContext
+        self.networkConfiguration = networkConfiguration
     }
 
     private lazy var apiClient: APIClientProtocol = {
-        APIClient(baseURL: "https://jsonplaceholder.typicode.com")
+        APIClient(baseURL: networkConfiguration.baseURL.absoluteString)
     }()
 
     private lazy var localDataSource = ItemLocalDataSource(modelContext: modelContext)

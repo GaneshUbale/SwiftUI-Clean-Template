@@ -1,0 +1,3 @@
+extension AppConstants {
+    enum Design {}
+}

@@ -1,0 +1,6 @@
+// Note: Use "$()" to escape "//" in URLs so Xcode doesn't treat it as a comment
+
+APP_ENVIRONMENT = dev
+APP_NAME = MyApp Dev
+APP_BUNDLE_ID = com.Ganesh.SwiftUICleanTemplate.Dev
+API_BASE_URL = https:/$()/jsonplaceholder.typicode.com
